@@ -360,9 +360,11 @@ func (r *ProtocolLXD) queryStruct(method string, path string, data any, ETag str
 		return "", err
 	}
 
-	// Log the data
-	logger.Debug("Got response struct from LXD")
-	logger.Debug(logger.Pretty(target))
+	// Log the data (guard Pretty to avoid expensive json.MarshalIndent when debug is off).
+	if logger.IsDebugEnabled() {
+		logger.Debug("Got response struct from LXD")
+		logger.Debug(logger.Pretty(target))
+	}
 
 	return etag, nil
 }
@@ -413,9 +415,11 @@ func (r *ProtocolLXD) queryOperation(method string, path string, data any, ETag 
 		skipListener: !useEventListener,
 	}
 
-	// Log the data
-	logger.Debug("Got operation from LXD")
-	logger.Debug(logger.Pretty(op.Operation))
+	// Log the data (guard Pretty to avoid expensive json.MarshalIndent when debug is off).
+	if logger.IsDebugEnabled() {
+		logger.Debug("Got operation from LXD")
+		logger.Debug(logger.Pretty(op.Operation))
+	}
 
 	return &op, etag, nil
 }
