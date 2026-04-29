@@ -169,6 +169,12 @@ type Daemon struct {
 	// internalSecrets holds the current in-memory value of the secrets
 	internalSecrets   dbCluster.AuthSecrets
 	internalSecretsMu sync.Mutex
+
+	// cachedInstanceTypes holds a pre-built map of instance type -> error
+	// from driver statuses. Driver statuses don't change at runtime, so
+	// this is computed once on first call and reused.
+	cachedInstanceTypes     map[instancetype.Type]error
+	cachedInstanceTypesOnce sync.Once
 }
 
 // DaemonConfig holds configuration values for Daemon.
@@ -725,12 +731,14 @@ func (d *Daemon) State() *state.State {
 	// This information will be available throughout the code, and can be used to prevent new
 	// operations from starting during shutdown.
 
-	// Build a list of instance types.
-	drivers := instanceDrivers.DriverStatuses()
-	instanceTypes := make(map[instancetype.Type]error, len(drivers))
-	for driverType, driver := range drivers {
-		instanceTypes[driverType] = driver.Info.Error
-	}
+	// Cache the instance types map since driver statuses don't change at runtime.
+	d.cachedInstanceTypesOnce.Do(func() {
+		drivers := instanceDrivers.DriverStatuses()
+		d.cachedInstanceTypes = make(map[instancetype.Type]error, len(drivers))
+		for driverType, driver := range drivers {
+			d.cachedInstanceTypes[driverType] = driver.Info.Error
+		}
+	})
 
 	d.globalConfigMu.Lock()
 	globalConfig := d.globalConfig
@@ -751,7 +759,7 @@ func (d *Daemon) State() *state.State {
 		ServerCert:          d.serverCert,
 		UpdateIdentityCache: func() { updateIdentityCache(d) },
 		IdentityCache:       d.identityCache,
-		InstanceTypes:       instanceTypes,
+		InstanceTypes:       d.cachedInstanceTypes,
 		DevMonitor:          d.devmonitor,
 		GlobalConfig:        globalConfig,
 		LocalConfig:         localConfig,
