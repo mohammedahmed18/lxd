@@ -61,3 +61,17 @@ func (lw *logWrapper) Trace(msg string, ctx ...Ctx) {
 func (lw *logWrapper) AddContext(ctx Ctx) Logger {
 	return &logWrapper{lw.ctxLogger(ctx)}
 }
+
+// IsDebugEnabled returns true if the underlying logger will output debug messages.
+// Use this to guard expensive argument evaluation in debug log calls.
+func (lw *logWrapper) IsDebugEnabled() bool {
+	if entry, ok := lw.target.(*logrus.Entry); ok {
+		return entry.Logger.IsLevelEnabled(logrus.DebugLevel)
+	}
+
+	if l, ok := lw.target.(*logrus.Logger); ok {
+		return l.IsLevelEnabled(logrus.DebugLevel)
+	}
+
+	return false
+}

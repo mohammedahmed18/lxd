@@ -179,12 +179,15 @@ func projectsGet(d *Daemon, r *http.Request) response.Response {
 		}
 
 		if recursion > 0 {
+			// Batch-load all project configs in a single query instead of N+1.
+			allConfigs, err := dbCluster.GetAllProjectConfigs(ctx, tx.Tx())
+			if err != nil {
+				return err
+			}
+
 			apiProjects = make([]*api.Project, 0, len(projects))
 			for _, project := range projects {
-				apiProject, err := project.ToAPI(ctx, tx.Tx())
-				if err != nil {
-					return err
-				}
+				apiProject := project.ToAPIWithConfig(allConfigs[project.Name])
 
 				apiProject.UsedBy, err = projectUsedBy(ctx, tx, &project)
 				if err != nil {

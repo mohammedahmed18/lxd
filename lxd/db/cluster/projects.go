@@ -96,6 +96,21 @@ func (p *Project) ToAPI(ctx context.Context, tx *sql.Tx) (*api.Project, error) {
 	return apiProject, nil
 }
 
+// ToAPIWithConfig creates an API project using pre-loaded config data
+// instead of querying the database. This avoids N+1 queries when
+// converting multiple projects.
+func (p *Project) ToAPIWithConfig(config map[string]string) *api.Project {
+	if config == nil {
+		config = make(map[string]string)
+	}
+
+	return &api.Project{
+		Name:        p.Name,
+		Description: p.Description,
+		Config:      config,
+	}
+}
+
 // GetProjectByID returns the project with the given ID.
 func GetProjectByID(ctx context.Context, tx *sql.Tx, id int) (*Project, error) {
 	projectFilter := ProjectFilter{ID: &id}
@@ -156,6 +171,37 @@ func GetProjectConfig(ctx context.Context, tx *sql.Tx, projectName string) (map[
 		result[key] = value
 		return nil
 	}, projectID)
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
+}
+
+// GetAllProjectConfigs loads the config for all projects in a single query.
+// Returns a map from project name to its config key-value pairs.
+func GetAllProjectConfigs(ctx context.Context, tx *sql.Tx) (map[string]map[string]string, error) {
+	stmt := `
+SELECT projects.name, projects_config.key, projects_config.value
+FROM projects_config
+JOIN projects ON projects.id = projects_config.project_id
+`
+
+	result := make(map[string]map[string]string)
+	err := query.Scan(ctx, tx, stmt, func(scan func(dest ...any) error) error {
+		var projectName, key, value string
+		err := scan(&projectName, &key, &value)
+		if err != nil {
+			return err
+		}
+
+		if result[projectName] == nil {
+			result[projectName] = make(map[string]string)
+		}
+
+		result[projectName][key] = value
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}

@@ -20,6 +20,7 @@ type Logger interface {
 	Debug(msg string, args ...Ctx)
 	Trace(msg string, args ...Ctx)
 	AddContext(Ctx) Logger
+	IsDebugEnabled() bool
 }
 
 // targetLogger represents the subset of logrus.Logger and logrus.Entry that we care about.

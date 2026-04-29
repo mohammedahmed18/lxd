@@ -68,3 +68,9 @@ func Panicf(format string, args ...any) {
 func AddContext(ctx Ctx) Logger {
 	return Log.AddContext(ctx)
 }
+
+// IsDebugEnabled returns true if the global logger will output debug messages.
+// Use this to guard expensive argument evaluation in debug log calls.
+func IsDebugEnabled() bool {
+	return Log.IsDebugEnabled()
+}
