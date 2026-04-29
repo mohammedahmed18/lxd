@@ -1,12 +1,9 @@
 package main
 
 import (
-	"context"
 	"maps"
 
 	clusterConfig "github.com/canonical/lxd/lxd/cluster/config"
-	"github.com/canonical/lxd/lxd/db"
-	"github.com/canonical/lxd/lxd/node"
 	"github.com/canonical/lxd/lxd/state"
 	"github.com/canonical/lxd/shared"
 )
@@ -17,20 +14,9 @@ func daemonConfigRender(state *state.State) (map[string]string, error) {
 	// Turn the config into a JSON-compatible map.
 	maps.Copy(config, state.GlobalConfig.Dump())
 
-	// Apply the local config.
-	err := state.DB.Node.Transaction(context.Background(), func(ctx context.Context, tx *db.NodeTx) error {
-		nodeConfig, err := node.ConfigLoad(ctx, tx)
-		if err != nil {
-			return err
-		}
-
-		maps.Copy(config, nodeConfig.Dump())
-
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
+	// Use the already-cached local config instead of hitting the DB.
+	// state.LocalConfig is kept in sync by the daemon when config changes.
+	maps.Copy(config, state.LocalConfig.Dump())
 
 	return config, nil
 }
