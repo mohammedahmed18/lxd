@@ -223,17 +223,6 @@ func profilesGet(d *Daemon, r *http.Request) response.Response {
 		return response.SmartError(err)
 	}
 
-	var effectiveProjectName string
-	if !allProjects {
-		p, err := project.ProfileProject(s.DB.Cluster, requestProjectName)
-		if err != nil {
-			return response.SmartError(err)
-		}
-
-		effectiveProjectName = p.Name
-		request.SetContextValue(r, request.CtxEffectiveProjectName, effectiveProjectName)
-	}
-
 	recursion, _ := util.IsRecursionRequest(r)
 	withEntitlements, err := extractEntitlementsFromQuery(r, entity.TypeProfile, true)
 	if err != nil {
@@ -251,6 +240,22 @@ func profilesGet(d *Daemon, r *http.Request) response.Response {
 	err = s.DB.Cluster.Transaction(r.Context(), func(ctx context.Context, tx *db.ClusterTx) error {
 		var profiles []dbCluster.Profile
 		if !allProjects {
+			// Resolve the effective project for profiles within this transaction
+			// to avoid a separate DB transaction from project.ProfileProject.
+			effectiveProjectName := requestProjectName
+			dbProject, err := dbCluster.GetProject(ctx, tx.Tx(), requestProjectName)
+			if err != nil {
+				return fmt.Errorf("Failed loading project %q: %w", requestProjectName, err)
+			}
+
+			p, err := dbProject.ToAPI(ctx, tx.Tx())
+			if err != nil {
+				return fmt.Errorf("Failed loading config for project %q: %w", requestProjectName, err)
+			}
+
+			effectiveProjectName = project.ProfileProjectFromRecord(p)
+			request.SetContextValue(r, request.CtxEffectiveProjectName, effectiveProjectName)
+
 			filter := dbCluster.ProfileFilter{
 				Project: &effectiveProjectName,
 			}
